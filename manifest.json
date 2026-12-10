@@ -3,8 +3,8 @@
   "name": "Enhanced PDF Export",
   "version": "0.1.7-fix",
   "minAppVersion": "1.5.0",
-  "description": "A stronger PDF export for rendered Markdown, preserving HTML, SVG, Mermaid, and rich visual content better than the default exporter.",
-  "author": "Cygnus Yang",
+  "description": "A stronger PDF export for rendered Markdown, preserving HTML, SVG, Mermaid, and rich visual content better than the default exporter. This version including fix for pictures embeding in PDF by Michal Sara.",
+  "author": "Cygnus Yang  (Michal Sara fix)",
   "authorUrl": "https://github.com/cygnusyang",
   "isDesktopOnly": true
 }
