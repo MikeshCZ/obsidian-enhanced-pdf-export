@@ -15,6 +15,28 @@ const DEFAULT_SETTINGS = {
   marginRight: 0.55,
 };
 
+// Interactive UI that Obsidian adds to rendered Markdown. In the app these are
+// hidden or hover-only via app.css, but the print window loads only this
+// plugin's CSS, so they would end up in the PDF. Removed before export.
+const UI_CONTROL_SELECTORS = [
+  "button",
+  "[role='toolbar']",
+  ".clickable-icon",
+  ".copy-code-button",
+  ".edit-block-button",
+  ".markdown-embed-link",
+  ".heading-collapse-indicator",
+  ".list-collapse-indicator",
+  ".collapse-indicator",
+  ".callout-fold",
+  ".pdf-toolbar",
+  ".pdf-findbar",
+  ".pdf-sidebar-container",
+  "select",
+  "textarea",
+  "input:not(.task-list-item-checkbox)",
+];
+
 module.exports = class EnhancedPdfExportPlugin extends Plugin {
   async onload() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
@@ -94,6 +116,7 @@ module.exports = class EnhancedPdfExportPlugin extends Plugin {
       await MarkdownRenderer.render(this.app, protectedMarkdown.markdown, content, file.path, this);
       this.restoreRawSvgBlocks(content, protectedMarkdown.blocks);
       await this.waitForRenderSettled(content);
+      this.stripUiControls(content);
       await this.localizeImages(content, file.path, sessionDir);
       this.inlineSvgDimensions(content);
       return content.innerHTML;
@@ -172,6 +195,47 @@ module.exports = class EnhancedPdfExportPlugin extends Plugin {
       }, timeoutMs);
       observer.observe(container, { childList: true, subtree: true });
     });
+  }
+
+  stripUiControls(container) {
+    for (const el of Array.from(container.querySelectorAll(UI_CONTROL_SELECTORS.join(",")))) {
+      el.remove();
+    }
+
+    // Icon-only controls inside embeds (e.g. the image zoom/lightbox button)
+    // that are not <button> elements: remove the icon and every wrapper that
+    // holds nothing else. Callout and file-card icons stay.
+    for (const icon of Array.from(container.querySelectorAll(".internal-embed svg.svg-icon"))) {
+      if (!icon.isConnected || icon.closest(".callout-icon, .file-embed-icon")) continue;
+      let target = icon;
+      while (
+        target.parentElement &&
+        target.parentElement !== container &&
+        !target.parentElement.matches(".internal-embed") &&
+        target.parentElement.textContent.trim() === "" &&
+        !target.parentElement.querySelector("img, canvas, video, audio, iframe, svg:not(.svg-icon)")
+      ) {
+        target = target.parentElement;
+      }
+      target.remove();
+    }
+
+    // Mermaid blocks: plugins add zoom/pan controls next to the diagram, not
+    // always as <button>. Keep only the diagram SVG and the path to it.
+    for (const block of Array.from(container.querySelectorAll(".block-language-mermaid, .mermaid"))) {
+      const diagram = block.querySelector("svg[aria-roledescription], svg[id^='mermaid']");
+      if (!diagram) continue;
+      for (let node = diagram; node !== block; node = node.parentElement) {
+        for (const sibling of Array.from(node.parentElement.children)) {
+          if (sibling !== node) sibling.remove();
+        }
+      }
+    }
+
+    // Audio and video players would print their control bar.
+    for (const media of Array.from(container.querySelectorAll("audio[controls], video[controls]"))) {
+      media.removeAttribute("controls");
+    }
   }
 
   async localizeImages(container, sourcePath, sessionDir) {
@@ -439,7 +503,7 @@ module.exports = class EnhancedPdfExportPlugin extends Plugin {
     const author = meta.author ? `<div>${this.escapeHtml(meta.author)}</div>` : "";
     const date = meta.date ? `<div>${this.escapeHtml(this.formatDate(meta.date))}</div>` : "";
     const abstract = meta.abstract
-      ? `<section class="abstract"><strong>摘要</strong><p>${this.escapeHtml(meta.abstract)}</p></section>`
+      ? `<section class="abstract"><strong>Shrnutí</strong><p>${this.escapeHtml(meta.abstract)}</p></section>`
       : "";
 
     return `<section class="pdf-export-cover">
@@ -477,7 +541,7 @@ module.exports = class EnhancedPdfExportPlugin extends Plugin {
     const items = headings.map((heading) => {
       return `<li class="level-${heading.level}"><a href="#${this.escapeAttribute(heading.id)}">${this.escapeHtml(heading.text)}</a></li>`;
     }).join("\n");
-    return `<nav class="pdf-export-toc"><h2>目录</h2><ol>${items}</ol></nav>`;
+    return `<nav class="pdf-export-toc"><h2>Obsah</h2><ol>${items}</ol></nav>`;
   }
 
   async writePdf(file, html, overrides = {}, sessionDir) {
@@ -625,7 +689,7 @@ module.exports = class EnhancedPdfExportPlugin extends Plugin {
   formatDate(value) {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+      return date.toLocaleDateString("cs-CZ", { year: "numeric", month: "long", day: "numeric" });
     }
     return String(value);
   }
