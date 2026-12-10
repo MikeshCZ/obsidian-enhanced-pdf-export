@@ -37,6 +37,29 @@ const UI_CONTROL_SELECTORS = [
   "input:not(.task-list-item-checkbox)",
 ];
 
+// Callout colours as "r, g, b", matching Obsidian's default light theme.
+// The print window does not load app.css, so the colours are set here.
+// Each key lists the callout type and its Obsidian aliases. A type that is
+// not in this list uses CALLOUT_DEFAULT_COLOR.
+const CALLOUT_DEFAULT_COLOR = "8, 109, 221";
+const CALLOUT_COLORS = [
+  { types: ["note", "info", "todo"], rgb: "8, 109, 221" },
+  { types: ["abstract", "summary", "tldr", "tip", "hint", "important"], rgb: "0, 191, 188" },
+  { types: ["success", "check", "done"], rgb: "8, 185, 78" },
+  { types: ["question", "help", "faq"], rgb: "224, 172, 0" },
+  { types: ["warning", "caution", "attention"], rgb: "236, 117, 0" },
+  { types: ["failure", "fail", "missing", "danger", "error", "bug"], rgb: "233, 49, 71" },
+  { types: ["example"], rgb: "120, 82, 238" },
+  { types: ["quote", "cite"], rgb: "158, 158, 158" },
+];
+
+function buildCalloutColorCss() {
+  return CALLOUT_COLORS.map(({ types, rgb }) => {
+    const selectors = types.map((type) => `.callout[data-callout="${type}" i]`).join(",\n    ");
+    return `${selectors} {\n      --callout-color: ${rgb};\n    }`;
+  }).join("\n    ");
+}
+
 module.exports = class EnhancedPdfExportPlugin extends Plugin {
   async onload() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
@@ -473,18 +496,33 @@ module.exports = class EnhancedPdfExportPlugin extends Plugin {
       page-break-inside: avoid;
     }
     .callout {
-      border: 1px solid #d0d5dd;
-      border-left: 4px solid #2e90fa;
+      --callout-color: ${CALLOUT_DEFAULT_COLOR};
+      border: none;
+      border-left: 4px solid rgb(var(--callout-color));
       border-radius: 6px;
-      background: #f8fbff;
+      background: rgba(var(--callout-color), 0.08);
       padding: 10px 12px;
       margin: 14px 0;
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    ${buildCalloutColorCss()}
     .callout-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: rgb(var(--callout-color));
       font-weight: 700;
       margin-bottom: 6px;
+    }
+    .callout-icon {
+      display: inline-flex;
+      flex: none;
+    }
+    .callout-icon svg {
+      width: 16px;
+      height: 16px;
+      color: rgb(var(--callout-color));
     }
   </style>
 </head>
