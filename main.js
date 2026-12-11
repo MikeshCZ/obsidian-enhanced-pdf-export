@@ -21,6 +21,8 @@ const DEFAULT_SETTINGS = {
 const UI_CONTROL_SELECTORS = [
   "button",
   "[role='toolbar']",
+  ".excalidraw-embed-toolbar",
+  ".excalidraw-embed-accessible-label",
   ".clickable-icon",
   ".copy-code-button",
   ".edit-block-button",
